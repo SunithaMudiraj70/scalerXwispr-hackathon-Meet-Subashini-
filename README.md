@@ -30,17 +30,19 @@ Subashini (BoloForm) helps citizens—especially elderly users, first-time smart
 
 ---
 
-## API Keys & Environment Setup
+## Hackathon Testers: API Keys & Setup
 
-> **Security Note:** Real API keys are excluded from version control (and `.env` is ignored via `.gitignore`). Add your Sarvam AI subscription key (and optional Wispr Flow key) in `.env` before running the app.
+> **Security & Zero-Key Note:** Real API keys are excluded from this public repository (and `.env` is ignored via `.gitignore`).
+> - **Instant Demo Mode (Zero Keys / No `.env` Needed):** Clone the repo and run `docker compose up --build -d` directly. Without API keys, Subashini automatically runs in **Demo Mode** across all 13 languages with one-tap demo voice samples, browser Web Speech fallback, `.docx` / form digitization, Document OCR demo flow, and ReportLab PDF export.
+> - **Live Cloud Mode (Optional):** Copy `.env.example` to `.env` and add `SARVAM_API_KEY` (and optional `WISPR_API_KEY` / `WISPR_CLIENT_TOKEN`).
 
-### Step 1: Create `.env`
+### Optional Step 1: Create `.env` (Only Needed for Live Cloud APIs)
 
 ```bash
 cp .env.example .env
 ```
 
-Set your API key(s) in `.env`:
+Add the required key(s) in `.env`:
 
 ```env
 # Required for live Sarvam STT (saaras:v4), TTS (bulbul:v4-flash), and Document AI
@@ -52,6 +54,7 @@ WISPR_API_KEY=
 WISPR_CLIENT_TOKEN=
 WISPR_TRANSPORT=auto
 
+# Set true to force offline Demo Mode even when keys are configured
 APP_DEMO_MODE=false
 ```
 
@@ -67,7 +70,7 @@ docker compose up --build -d
 docker compose ps
 curl http://localhost:3000/api/health
 
-# 3. Run the automated backend test suite (129 tests)
+# 3. Run the automated backend test suite (130 tests)
 docker compose exec -T backend pytest -q
 ```
 
@@ -90,10 +93,10 @@ docker compose down -v             # Stop containers and wipe stored session vol
 
 | Variable | Required? | Default | Purpose |
 | --- | --- | --- | --- |
-| `SARVAM_API_KEY` | **Required (Live)** | `""` | Sarvam AI API subscription key for `saaras:v4` STT, `bulbul:v4-flash` TTS (11 languages; `as-IN`/`ur-IN` fall back to browser TTS), and Document AI form/OCR parsing. |
+| `SARVAM_API_KEY` | **Recommended** | `""` | Sarvam AI API subscription key for `saaras:v4` STT, `bulbul:v4-flash` TTS (11 languages; `as-IN`/`ur-IN` fall back to browser TTS), and Document AI form/OCR parsing. |
 | `WISPR_API_KEY` | Optional | `""` | API key for Wispr Flow REST/WebSocket STT adapter (`backend/app/voice/wispr.py`). |
 | `WISPR_CLIENT_TOKEN` | Optional | `""` | Alternative short-lived client bearer token for Wispr Flow STT when `WISPR_API_KEY` is unset. |
-| `APP_DEMO_MODE` | Optional | `false` | Keep `false` for live cloud voice & Document AI operation. |
+| `APP_DEMO_MODE` | Optional | `false` | Forces offline demo/mock voice & OCR adapters when `true`. |
 | `APP_ENV` | Optional | `development` | Application environment (`development`, `production`). |
 | `APP_NAME` | Optional | `BoloForm API` | FastAPI OpenAPI title. |
 
@@ -154,7 +157,7 @@ BOLOFORM.ai/
 │   │   ├── forms/                   # Form presets, extractors, 13 locales & ReportLab PDF
 │   │   ├── services/                # Voice service discovery & guided service-desk presets
 │   │   └── voice/                   # Sarvam, Wispr Flow & mock STT/TTS adapters
-│   └── tests/                       # 12 pytest modules (129 tests)
+│   └── tests/                       # 12 pytest modules (130 tests)
 ├── frontend/
 │   └── src/
 │       ├── pages/                   # HomePage, LanguagePage, FormSelectPage, AssistantPage, ReviewPage
