@@ -1,0 +1,1 @@
+"""BoloForm FastAPI application package."""

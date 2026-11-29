@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" fill="none" role="img" aria-label="Elderly citizen receiving pension form assistance">
+  <rect width="320" height="200" rx="20" fill="#F5F1E8"/>
+  <circle cx="248" cy="48" r="28" fill="#FCE7C8"/>
+  <path d="M24 166C56 144 264 144 296 166V200H24V166Z" fill="#DCECE8"/>
+  <!-- Service desk -->
+  <rect x="64" y="132" width="192" height="14" rx="7" fill="#0E625B"/>
+  <rect x="78" y="146" width="164" height="32" rx="4" fill="#134E4A" opacity="0.22"/>
+  <!-- Elderly Citizen (left) -->
+  <circle cx="114" cy="78" r="22" fill="#D99B72"/>
+  <path d="M92 74C92 61 102 52 114 52C126 52 136 61 136 74C131 66 123 63 114 63C105 63 97 66 92 74Z" fill="#E2E8F0"/>
+  <circle cx="107" cy="79" r="2.2" fill="#1E293B"/>
+  <circle cx="121" cy="79" r="2.2" fill="#1E293B"/>
+  <path d="M108 88C111 91 117 91 120 88" stroke="#1E293B" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Spectacles -->
+  <circle cx="107" cy="79" r="5.5" stroke="#334155" stroke-width="1.6"/>
+  <circle cx="121" cy="79" r="5.5" stroke="#334155" stroke-width="1.6"/>
+  <line x1="112.5" y1="79" x2="115.5" y2="79" stroke="#334155" stroke-width="1.6"/>
+  <!-- Kurta & shawl -->
+  <path d="M84 132C84 112 97 101 114 101C131 101 144 112 144 132H84Z" fill="#F8FAFC"/>
+  <path d="M94 104L118 132H96L86 116Z" fill="#D97706" opacity="0.88"/>
+  <!-- Assistant / Helper (right) -->
+  <circle cx="206" cy="76" r="20" fill="#C98A63"/>
+  <path d="M186 73C186 59 195 51 206 51C217 51 226 59 226 73C222 65 215 62 206 62C197 62 190 65 186 73Z" fill="#1E293B"/>
+  <circle cx="200" cy="77" r="2" fill="#1E293B"/>
+  <circle cx="212" cy="77" r="2" fill="#1E293B"/>
+  <path d="M201 85C204 88 208 88 211 85" stroke="#1E293B" stroke-width="2" stroke-linecap="round"/>
+  <path d="M178 132C178 113 190 101 206 101C222 101 234 113 234 132H178Z" fill="#0E625B"/>
+  <!-- Form booklet on desk -->
+  <rect x="136" y="116" width="48" height="16" rx="4" fill="#FFFFFF" stroke="#0E625B" stroke-width="2"/>
+  <line x1="144" y1="122" x2="174" y2="122" stroke="#D97706" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="144" y1="127" x2="166" y2="127" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,118 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-size: 16px;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    line-height: 1.55;
+    color: #202b32;
+    background-color: #f7f5ef;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    touch-action: manipulation;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  a:focus-visible,
+  summary:focus-visible {
+    outline: 3px solid #17665c;
+    outline-offset: 2px;
+  }
+}
+
+.surface-card {
+  background: #ffffff;
+  border: 1px solid #e5e2da;
+  box-shadow: 0 2px 12px -4px rgba(32, 43, 50, 0.06);
+}
+
+.red-callout-pulse {
+  box-shadow: 0 0 0 3px rgba(158, 42, 43, 0.25), 0 6px 18px -4px rgba(158, 42, 43, 0.3);
+}
+
+@keyframes subtleSpeakPulse {
+  0%, 100% {
+    transform: scaleY(0.5);
+  }
+  50% {
+    transform: scaleY(1.1);
+  }
+}
+
+@keyframes subtleWave {
+  0%, 100% {
+    transform: scaleY(0.4);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.animate-avatar-mouth {
+  transform-origin: center;
+  animation: subtleSpeakPulse 0.38s ease-in-out infinite;
+}
+
+@keyframes avatarSpeakGlow {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(23, 102, 92, 0.3);
+  }
+  50% {
+    transform: scale(1.03);
+    box-shadow: 0 0 0 6px rgba(23, 102, 92, 0.12);
+  }
+}
+
+.animate-avatar-speak {
+  animation: avatarSpeakGlow 1.15s ease-in-out infinite;
+}
+
+.animate-wave-bar {
+  transform-origin: bottom;
+  animation: subtleWave 0.78s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.sr-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 50;
+  background: #17665c;
+  color: #ffffff;
+  padding: 0.75rem 1.25rem;
+  font-weight: 700;
+  border-radius: 0.5rem;
+}
+
+.sr-skip-link:focus {
+  left: 0.75rem;
+  top: 0.75rem;
+}

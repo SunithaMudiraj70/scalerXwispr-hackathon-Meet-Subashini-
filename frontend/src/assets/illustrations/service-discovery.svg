@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" fill="none" role="img" aria-label="Citizen completing government service forms with voice assistant">
+  <rect width="320" height="200" rx="20" fill="#F8F4EC"/>
+  <circle cx="256" cy="54" r="26" fill="#FCE7C8"/>
+  <!-- Form Sheet -->
+  <rect x="136" y="42" width="116" height="128" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="150" y="58" width="56" height="8" rx="4" fill="#0E625B"/>
+  <rect x="150" y="78" width="86" height="10" rx="5" fill="#E2E8F0"/>
+  <rect x="150" y="98" width="86" height="10" rx="5" fill="#DCFCE7"/>
+  <rect x="150" y="118" width="68" height="10" rx="5" fill="#E2E8F0"/>
+  <circle cx="226" cy="146" r="14" fill="#0E625B"/>
+  <path d="M220 146L224.5 150.5L233 141.5" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Voice Waves -->
+  <path d="M110 86C116 92 116 102 110 108" stroke="#D97706" stroke-width="3" stroke-linecap="round"/>
+  <path d="M118 78C127 88 127 106 118 116" stroke="#0E625B" stroke-width="3" stroke-linecap="round"/>
+  <!-- Citizen Portrait -->
+  <circle cx="76" cy="86" r="22" fill="#D4956A"/>
+  <path d="M54 83C54 69 64 60 76 60C88 60 98 69 98 83C94 74 86 71 76 71C66 71 58 74 54 83Z" fill="#1E293B"/>
+  <circle cx="70" cy="88" r="2" fill="#1E293B"/>
+  <circle cx="82" cy="88" r="2" fill="#1E293B"/>
+  <path d="M71 96C74 99 78 99 81 96" stroke="#1E293B" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M46 154C46 128 59 114 76 114C93 114 106 128 106 154H46Z" fill="#0F4C81"/>
+</svg>

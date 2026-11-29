@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" fill="none" role="img" aria-label="Verified civic form PDF ready">
+  <rect width="240" height="160" rx="18" fill="#ECFDF5"/>
+  <rect x="68" y="22" width="104" height="116" rx="14" fill="#FFFFFF" stroke="#166534" stroke-width="2.2"/>
+  <rect x="84" y="40" width="72" height="8" rx="4" fill="#0E625B"/>
+  <rect x="84" y="58" width="60" height="7" rx="3.5" fill="#CBD5E1"/>
+  <rect x="84" y="74" width="68" height="7" rx="3.5" fill="#CBD5E1"/>
+  <circle cx="120" cy="108" r="20" fill="#166534"/>
+  <path d="M111 108L117 114L129 102" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
