@@ -167,8 +167,9 @@ export function AssistantPage({
 
   const lastSpokenKeyRef = useRef('')
 
-  // Speak new assistant prompts cleanly (avoid re-speaking or lagging on inline table/preview edits)
+  // Speak new assistant prompts cleanly (avoid re-speaking or lagging on inline edits or while scanning docs)
   useEffect(() => {
+    if (showScanner) return undefined
     if (!session?.assistant_message) return undefined
     if (hasDownloadedPdf && session?.state === 'COMPLETED') return undefined
     const promptKey = `${session.session_id}::${session.state}::${session.current_field || ''}::${session.pending_confirmation_field || ''}::${session.error_hint || ''}::${session.assistant_message}`
@@ -812,6 +813,7 @@ export function AssistantPage({
                 targetFieldName={activeFieldName}
                 targetFieldLabel={activeFieldLabel}
                 onScanDocument={onScanDocument}
+                onApplyField={onEditField}
                 onConfirmDocument={onConfirmDocument}
                 onCancelScan={onCancelDocumentScan}
                 onClose={() => {

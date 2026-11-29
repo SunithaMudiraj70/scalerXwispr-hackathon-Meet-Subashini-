@@ -408,11 +408,18 @@ class DocumentFieldMapper:
 
             fdef = resolve_field_definition(form_type, target_fname, custom_schema=custom_schema)
             label = fdef.labels.get(language_code, fdef.labels["en-IN"])
+            field_kind = None
+            if custom_schema is not None:
+                for cf in custom_schema.fields:
+                    if cf.name == target_fname:
+                        field_kind = cf.field_kind
+                        break
             validation = self.extractor.extract_field(
                 form_type=form_type,
                 field_name=target_fname,
                 transcript=item.candidate_value,
                 language_code=language_code,
+                field_kind=field_kind,
             )
 
             existing = existing_fields.get(target_fname)

@@ -847,13 +847,20 @@ class DeterministicExtractor(AIExtractorInterface):
         if field_name == "address" or field_kind == "address":
             return self._extract_address(raw, language_code)
         if field_name == "date" or field_kind == "date":
-            return self._extract_date(raw, language_code)
+            date_res = self._extract_date(raw, language_code)
+            if not date_res.success and "age" in field_name.lower():
+                age_res = self._extract_age(raw, form_type, language_code)
+                if age_res.success:
+                    return age_res
+            return date_res
         if field_name == "account_number":
             return self._extract_account_number(raw, language_code)
         if field_name in ("reason_for_visit", "reported_symptoms"):
             return self._extract_free_text(raw, field_name, language_code)
         if field_kind == "number":
-            return self._extract_age(raw, form_type, language_code)
+            if "age" in field_name.lower():
+                return self._extract_age(raw, form_type, language_code)
+            return self._extract_generic_number(raw, language_code)
         if "name" in field_name.lower():
             return self._extract_name(raw, language_code)
 
@@ -1299,10 +1306,10 @@ class DeterministicExtractor(AIExtractorInterface):
         parsed_date: dt.date | None = None
         matched_str = ""
 
-        # ISO YYYY-MM-DD
-        m_iso = re.search(r"\b(\d{4})[-/](\d{1,2})[-/](\d{1,2})\b", normalized)
-        # Numeric DD/MM/YYYY or DD-MM-YYYY
-        m_dmy = re.search(r"\b(\d{1,2})[-/](\d{1,2})[-/](\d{4})\b", normalized)
+        # ISO YYYY-MM-DD or YYYY.MM.DD
+        m_iso = re.search(r"\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b", normalized)
+        # Numeric DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, or DD MM YYYY
+        m_dmy = re.search(r"\b(\d{1,2})[-/.\s](\d{1,2})[-/.\s](\d{4})\b", normalized)
         # Named month e.g. 15 August 1958 / 15 ఆగస్టు 1958
         m_named = re.search(
             r"\b(\d{1,2})\s+([A-Za-z\u0900-\u097F\u0C00-\u0C7F]+),?\s+(\d{4})\b",
@@ -1346,6 +1353,42 @@ class DeterministicExtractor(AIExtractorInterface):
             preserved_transcript=raw,
             source_span=span,
             source_text=stext,
+        )
+
+    def _extract_generic_number(self, raw: str, language_code: str) -> ExtractionResult:
+        """Extract any non-age numeric value cleanly (PIN codes, ward numbers, counts, amounts)."""
+        normalized = normalize_digits(raw).strip()
+        match = re.search(r"\b(\d+(?:[\s,-]\d+)*)\b", normalized)
+        if match:
+            clean_num = re.sub(r"[\s,]", "", match.group(1))
+            span, stext = _compute_span(raw, match.group(0))
+            return ExtractionResult(
+                success=True,
+                value=clean_num,
+                confidence=0.95,
+                validation_passed=True,
+                preserved_transcript=raw,
+                source_span=span,
+                source_text=stext,
+            )
+        spoken = parse_spoken_number(raw)
+        if spoken is not None:
+            span, stext = _compute_span(raw, raw)
+            return ExtractionResult(
+                success=True,
+                value=str(spoken),
+                confidence=0.9,
+                validation_passed=True,
+                preserved_transcript=raw,
+                source_span=span,
+                source_text=stext,
+            )
+        return ExtractionResult(
+            success=False,
+            confidence=0.2,
+            validation_passed=False,
+            error_message=self._localized_error("empty", language_code),
+            preserved_transcript=raw,
         )
 
     def _extract_account_number(self, raw: str, language_code: str) -> ExtractionResult:

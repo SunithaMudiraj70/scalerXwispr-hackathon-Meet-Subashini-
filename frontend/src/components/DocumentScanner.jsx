@@ -137,6 +137,7 @@ export function DocumentScanner({
   targetFieldName = null,
   targetFieldLabel = null,
   onScanDocument,
+  onApplyField,
   onConfirmDocument,
   onCancelScan,
   onClose,
@@ -148,6 +149,8 @@ export function DocumentScanner({
 
   const [scanData, setScanData] = useState(null)
   const [decisions, setDecisions] = useState({})
+  const [savingIds, setSavingIds] = useState({})
+  const [cardErrors, setCardErrors] = useState({})
   const [previewUrl, setPreviewUrl] = useState(null)
   const [cameraOpen, setCameraOpen] = useState(false)
   const [autoCountdown, setAutoCountdown] = useState(null)
@@ -264,9 +267,12 @@ export function DocumentScanner({
             cand.validation_passed && !cand.existing_confirmed_conflict ? 'confirm' : 'reject',
           corrected_value: cand.candidate_value,
           overwrite_existing: false,
+          applied: false,
         }
       }
       setDecisions(init)
+      setSavingIds({})
+      setCardErrors({})
 
       const firstList = [
         ...(res.candidates || []).map((c) => ({
@@ -390,10 +396,69 @@ export function DocumentScanner({
     }))
   }
 
+  const applySingleCandidate = async (cand, actionMode = 'confirm', customVal = null) => {
+    if (!cand) return
+    const cid = cand.candidate_id
+    const currentDec = decisions[cid] || {}
+    const valueToSave =
+      actionMode === 'correct'
+        ? String(customVal ?? currentDec.corrected_value ?? '').trim()
+        : String(cand.candidate_value ?? '').trim()
+
+    setCardErrors((prev) => {
+      const next = { ...prev }
+      delete next[cid]
+      return next
+    })
+    setLocalError(null)
+
+    if (!valueToSave) {
+      setCardErrors((prev) => ({
+        ...prev,
+        [cid]: 'Please enter a value before saving.',
+      }))
+      return
+    }
+
+    updateDecision(cid, {
+      action: actionMode,
+      corrected_value: valueToSave,
+      overwrite_existing: true,
+    })
+
+    if (typeof onApplyField !== 'function') {
+      return
+    }
+
+    setSavingIds((prev) => ({ ...prev, [cid]: true }))
+    try {
+      await onApplyField(cand.field_name, valueToSave, true)
+      updateDecision(cid, {
+        action: actionMode,
+        corrected_value: valueToSave,
+        overwrite_existing: true,
+        applied: true,
+      })
+    } catch (err) {
+      const msg = err?.message || `Could not save ${cand.field_label}.`
+      setCardErrors((prev) => ({ ...prev, [cid]: msg }))
+      setLocalError(msg)
+    } finally {
+      setSavingIds((prev) => ({ ...prev, [cid]: false }))
+    }
+  }
+
   const handleSaveDecisions = async () => {
     if (!scanData) return
     setLocalError(null)
-    const list = Object.values(decisions)
+    const list = Object.values(decisions).map(
+      ({ candidate_id, action, corrected_value, overwrite_existing }) => ({
+        candidate_id,
+        action,
+        corrected_value,
+        overwrite_existing: Boolean(overwrite_existing),
+      }),
+    )
     try {
       await onConfirmDocument(scanData.scan_id, list)
       clearPreview()
@@ -729,19 +794,19 @@ export function DocumentScanner({
                     {activeItem.kind === 'candidate' && (
                       <button
                         type="button"
-                        onClick={() =>
-                          updateDecision(activeItem.id, {
-                            action: 'confirm',
-                            overwrite_existing: true,
-                          })
-                        }
-                        className={`min-h-[44px] rounded-xl px-5 py-2 text-sm font-extrabold shadow-sm ${
-                          decisions[activeItem.id]?.action === 'confirm'
+                        disabled={Boolean(savingIds[activeItem.id])}
+                        onClick={() => applySingleCandidate(activeItem.candidate, 'confirm')}
+                        className={`min-h-[44px] rounded-xl px-5 py-2 text-sm font-extrabold shadow-sm disabled:opacity-50 ${
+                          decisions[activeItem.id]?.applied
                             ? 'bg-emerald-800 text-white'
                             : 'border-2 border-emerald-700 bg-emerald-50 text-emerald-950 hover:bg-emerald-100'
                         }`}
                       >
-                        {copy.useAnswerBtn}
+                        {savingIds[activeItem.id]
+                          ? '...'
+                          : decisions[activeItem.id]?.applied
+                          ? `✓ ${copy.useAnswerBtn}`
+                          : copy.useAnswerBtn}
                       </button>
                     )}
                   </div>
@@ -822,7 +887,10 @@ export function DocumentScanner({
                     )}
 
                     {cand.existing_confirmed_conflict && (
-                      <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3 space-y-2 text-sm">
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3 space-y-2 text-sm"
+                      >
                         <p className="font-extrabold text-amber-950">
                           {copy.conflictWarning} {String(cand.existing_value)}
                         </p>
@@ -830,11 +898,18 @@ export function DocumentScanner({
                           <input
                             type="checkbox"
                             checked={Boolean(dec.overwrite_existing)}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              const checked = e.target.checked
                               updateDecision(cand.candidate_id, {
-                                overwrite_existing: e.target.checked,
+                                overwrite_existing: checked,
+                                action: checked
+                                  ? dec.action === 'correct'
+                                    ? 'correct'
+                                    : 'confirm'
+                                  : 'reject',
+                                applied: checked ? dec.applied : false,
                               })
-                            }
+                            }}
                             className="h-5 w-5"
                           />
                           <span>{copy.overwriteLabel}</span>
@@ -842,75 +917,125 @@ export function DocumentScanner({
                       </div>
                     )}
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
+                        disabled={Boolean(savingIds[cand.candidate_id])}
                         onClick={(e) => {
                           e.stopPropagation()
-                          updateDecision(cand.candidate_id, {
-                            action: 'confirm',
-                            overwrite_existing: true,
-                          })
+                          applySingleCandidate(cand, 'confirm')
                         }}
-                        className={`min-h-[44px] rounded-xl px-4 py-2 text-sm font-extrabold ${
-                          dec.action === 'confirm'
+                        className={`min-h-[44px] rounded-xl px-4 py-2 text-sm font-extrabold disabled:opacity-50 ${
+                          dec.applied || dec.action === 'confirm'
                             ? 'bg-emerald-800 text-white'
-                            : 'border border-slate-300 bg-white text-slate-900'
+                            : 'border border-slate-300 bg-white text-slate-900 hover:border-emerald-700'
                         }`}
                       >
-                        {copy.confirmAction}
+                        {savingIds[cand.candidate_id]
+                          ? '...'
+                          : dec.applied
+                          ? `${copy.confirmAction} (Saved)`
+                          : copy.confirmAction}
                       </button>
                       <button
                         type="button"
+                        disabled={Boolean(savingIds[cand.candidate_id])}
                         onClick={(e) => {
                           e.stopPropagation()
+                          setCardErrors((prev) => {
+                            const next = { ...prev }
+                            delete next[cand.candidate_id]
+                            return next
+                          })
                           updateDecision(cand.candidate_id, {
                             action: 'correct',
                             overwrite_existing: true,
+                            applied: false,
                           })
                         }}
-                        className={`min-h-[44px] rounded-xl px-4 py-2 text-sm font-extrabold ${
+                        className={`min-h-[44px] rounded-xl px-4 py-2 text-sm font-extrabold disabled:opacity-50 ${
                           dec.action === 'correct'
                             ? 'bg-sky-900 text-white'
-                            : 'border border-slate-300 bg-white text-slate-900'
+                            : 'border border-slate-300 bg-white text-slate-900 hover:border-sky-800'
                         }`}
                       >
                         {copy.correctAction}
                       </button>
                       <button
                         type="button"
+                        disabled={Boolean(savingIds[cand.candidate_id])}
                         onClick={(e) => {
                           e.stopPropagation()
-                          updateDecision(cand.candidate_id, { action: 'reject' })
+                          setCardErrors((prev) => {
+                            const next = { ...prev }
+                            delete next[cand.candidate_id]
+                            return next
+                          })
+                          updateDecision(cand.candidate_id, {
+                            action: 'reject',
+                            overwrite_existing: false,
+                            applied: false,
+                          })
                         }}
-                        className={`min-h-[44px] rounded-xl px-4 py-2 text-sm font-extrabold ${
+                        className={`min-h-[44px] rounded-xl px-4 py-2 text-sm font-extrabold disabled:opacity-50 ${
                           dec.action === 'reject'
                             ? 'bg-rose-700 text-white'
-                            : 'border border-slate-300 bg-white text-slate-900'
+                            : 'border border-slate-300 bg-white text-slate-900 hover:border-rose-700'
                         }`}
                       >
                         {copy.rejectAction}
                       </button>
                     </div>
 
+                    {cardErrors[cand.candidate_id] && (
+                      <p role="alert" className="text-xs font-bold text-rose-800">
+                        {cardErrors[cand.candidate_id]}
+                      </p>
+                    )}
+
                     {dec.action === 'correct' && (
-                      <div className="flex flex-col gap-2 sm:flex-row">
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex flex-col gap-2 sm:flex-row"
+                      >
                         <input
                           type="text"
                           value={dec.corrected_value || ''}
                           onChange={(e) =>
-                            updateDecision(cand.candidate_id, { corrected_value: e.target.value })
+                            updateDecision(cand.candidate_id, {
+                              corrected_value: e.target.value,
+                              applied: false,
+                            })
                           }
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                              applySingleCandidate(cand, 'correct', dec.corrected_value)
+                            }
+                          }}
                           aria-label={cand.field_label}
                           className="min-h-[46px] flex-1 rounded-xl border-2 border-sky-700 bg-white px-3 py-2 text-base font-bold text-slate-950"
                         />
+                        <button
+                          type="button"
+                          disabled={Boolean(savingIds[cand.candidate_id])}
+                          onClick={() =>
+                            applySingleCandidate(cand, 'correct', dec.corrected_value)
+                          }
+                          className="min-h-[46px] rounded-xl bg-emerald-800 px-4 py-2 text-sm font-extrabold text-white hover:bg-emerald-900 disabled:opacity-50"
+                        >
+                          {savingIds[cand.candidate_id] ? '...' : `✓ ${ui.buttons.save || 'Save'}`}
+                        </button>
                         <button
                           type="button"
                           onClick={() =>
                             voiceAgent.startListening({
                               onTranscript: ({ transcript }) => {
                                 if (transcript) {
-                                  updateDecision(cand.candidate_id, { corrected_value: transcript })
+                                  updateDecision(cand.candidate_id, {
+                                    corrected_value: transcript,
+                                    applied: false,
+                                  })
                                 }
                               },
                             })

@@ -464,3 +464,54 @@ def test_ocr_scan_returns_bbox_voice_explanations_and_normalizes_pixel_boxes(tmp
     assert live_by_name["contact_number"].confidence == 1.0
     assert live_by_name["contact_number"].bbox == (0.14, 0.39, 0.1, 0.06)
     assert any("ID / Ref No: PB-2026-88" in b.text for b in sarvam_live.blocks)
+
+
+def test_custom_form_numeric_pincode_and_dob_patch_confirm(tmp_path) -> None:
+    _, client, _ = _make_app(tmp_path)
+    s = client.post(
+        "/api/sessions",
+        json={
+            "language_code": "en-IN",
+            "form_type": "custom",
+            "custom_schema": {
+                "form_id": "custom_test_1",
+                "title": "Uploaded Form",
+                "fields": [
+                    {
+                        "name": "pin_code",
+                        "label": "PIN code",
+                        "question": "What is your PIN code?",
+                        "field_kind": "number",
+                        "required": True,
+                    },
+                    {
+                        "name": "date_of_birth_age",
+                        "label": "Date of Birth / Age",
+                        "question": "What is your Date of Birth or Age?",
+                        "field_kind": "date",
+                        "required": True,
+                    },
+                ],
+            },
+        },
+    ).json()
+    sid, tok = s["session_id"], s["access_token"]
+    hdrs = {"Authorization": f"Bearer {tok}"}
+
+    pin_res = client.patch(
+        f"/api/sessions/{sid}/fields/pin_code",
+        headers=hdrs,
+        json={"value": "500039", "confirm": True},
+    )
+    assert pin_res.status_code == 200
+    assert pin_res.json()["fields"]["pin_code"]["value"] == "500039"
+    assert pin_res.json()["fields"]["pin_code"]["status"] == "confirmed"
+
+    dob_res = client.patch(
+        f"/api/sessions/{sid}/fields/date_of_birth_age",
+        headers=hdrs,
+        json={"value": "17.08.2004", "confirm": True},
+    )
+    assert dob_res.status_code == 200
+    assert dob_res.json()["fields"]["date_of_birth_age"]["value"] == "2004-08-17"
+    assert dob_res.json()["fields"]["date_of_birth_age"]["status"] == "confirmed"
