@@ -1,4 +1,5 @@
-const API_BASE = '/api'
+const BACKEND_ORIGIN = (import.meta.env.VITE_BACKEND_URL || '').replace(/\/+$/, '')
+const API_BASE = BACKEND_ORIGIN ? `${BACKEND_ORIGIN}/api` : '/api'
 const SESSION_STORAGE_KEY = 'boloform_active_session'
 
 export function getStoredSessionAuth() {
