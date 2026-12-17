@@ -45,10 +45,14 @@ class CustomFormFieldSpec(BaseModel):
     name: str = Field(min_length=1, max_length=64)
     label: str = Field(min_length=1, max_length=120)
     question: str = Field(min_length=1, max_length=320)
-    field_kind: Literal["text", "number", "phone", "date", "address"] = "text"
+    field_kind: Literal["text", "number", "phone", "date", "address", "choice", "checkbox", "digit_cells"] = "text"
     required: bool = True
+    options: list[str] = Field(default_factory=list)
+    option_bboxes: dict[str, tuple[float, float, float, float]] = Field(default_factory=dict)
     bbox: tuple[float, float, float, float] | None = None
     page_num: int = Field(default=1, ge=1, le=20)
+    confidence: float = Field(default=0.9, ge=0.0, le=1.0)
+    needs_review: bool = False
 
 
 class CustomFormSchema(BaseModel):

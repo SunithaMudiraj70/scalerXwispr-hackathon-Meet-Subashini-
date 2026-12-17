@@ -569,16 +569,17 @@ def _normalize_spelled_utterance(raw_text: str, *, force_collapse: bool = False)
         return ""
 
     explicit_cue = bool(
-        re.match(
-            r"^\s*(?:spelling\s+(?:is|as)|spelled\s+(?:as|like)|spell\s+(?:it\s+as)?|it\s+is\s+spelled|"
+        re.search(
+            r"\b(?:spelling\s+(?:is|as|should\s+be|to)|spelled\s+(?:as|like)|spell\s+(?:it\s+as)?|it\s+(?:is\s+spelled|should\s+be)|"
             r"letters?\s+are|స్పెల్లింగ్|स्पेलिंग)\b",
             text,
             flags=re.IGNORECASE,
         )
     )
     text = re.sub(
-        r"^\s*(?:spelling\s+(?:is|as)|spelled\s+(?:as|like)|spell\s+(?:it\s+as)?|it\s+is\s+spelled|"
-        r"letters?\s+are|my\s+(?:name\s+)?spelling\s+(?:is|as)|స్పెల్లింగ్|स्पेलिंग)\s*[:\-]?\s*",
+        r"^(?:now\s+)?(?:please\s+)?(?:change\s+|make\s+|correct\s+|update\s+)?(?:the\s+|my\s+)?(?:name\s+)?(?:spelling\s+(?:is|as|should\s+be|to)|"
+        r"spelled\s+(?:as|like)|spell\s+(?:it\s+as)?|it\s+(?:is\s+spelled|should\s+be)|make\s+it|"
+        r"letters?\s+are|స్పెల్లింగ్|स्पेलिंग)\s*[:\-]?\s*",
         "",
         text,
         flags=re.IGNORECASE,

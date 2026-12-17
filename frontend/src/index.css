@@ -8,9 +8,15 @@
     font-family: 'Plus Jakarta Sans', 'Noto Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
   }
 
+  @media (min-width: 1024px) {
+    html {
+      font-size: 17px;
+    }
+  }
+
   body {
     line-height: 1.55;
-    color: #202b32;
+    color: #263535;
     background-color: #f7f5ef;
     min-height: 100vh;
     overflow-x: hidden;
@@ -30,7 +36,7 @@
   select:focus-visible,
   a:focus-visible,
   summary:focus-visible {
-    outline: 3px solid #17665c;
+    outline: 3px solid #123b3a;
     outline-offset: 2px;
   }
 }
@@ -88,6 +94,33 @@
 .animate-wave-bar {
   transform-origin: bottom;
   animation: subtleWave 0.78s ease-in-out infinite;
+}
+
+@keyframes avatarBreathe {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-1px) scale(1.012);
+  }
+}
+
+@keyframes avatarBlink {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+
+.animate-avatar-breathe {
+  animation: avatarBreathe 4.2s ease-in-out infinite;
+}
+
+.animate-avatar-blink {
+  transform-origin: center;
+  animation: avatarBlink 5.2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

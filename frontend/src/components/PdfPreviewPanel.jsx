@@ -25,8 +25,9 @@ export function PdfPreviewPanel({
   const confirmedCount = fields.filter((f) => f.status === 'confirmed').length
   const isCompleted = session.state === 'COMPLETED' && Boolean(session.pdf_filename)
 
+  const hasOriginalTemplate = Boolean(session.custom_schema?.template_id)
   const [viewMode, setViewMode] = useState(
-    session.form_type === 'custom' && onEditField ? 'editable' : 'pdf',
+    session.form_type === 'custom' && onEditField && !hasOriginalTemplate ? 'editable' : 'pdf',
   )
   const [draftEdits, setDraftEdits] = useState({})
   const [pdfDoc, setPdfDoc] = useState(null)

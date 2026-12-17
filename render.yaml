@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: subashini-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /api/health
+    disk:
+      name: subashini-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEMO_MODE
+        value: "false"
+      - key: DATABASE_PATH
+        value: /app/data/boloform.db
+      - key: PDF_OUTPUT_DIR
+        value: /app/data/pdfs
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: SARVAM_STT_MODEL
+        value: saaras:v4
+      - key: SARVAM_TTS_MODEL
+        value: bulbul:v4-flash
+      - key: VOICE_STT_PROVIDER
+        value: auto
+      - key: SESSION_RETENTION_HOURS
+        value: "24"
+      - key: CORS_ORIGINS
+        sync: false
+
+  - type: web
+    name: subashini-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_BACKEND_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

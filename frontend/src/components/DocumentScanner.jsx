@@ -153,6 +153,8 @@ export function DocumentScanner({
   const [cardErrors, setCardErrors] = useState({})
   const [previewUrl, setPreviewUrl] = useState(null)
   const [cameraOpen, setCameraOpen] = useState(false)
+  const [torchSupported, setTorchSupported] = useState(false)
+  const [torchOn, setTorchOn] = useState(false)
   const [autoCountdown, setAutoCountdown] = useState(null)
   const [localError, setLocalError] = useState(null)
   const [scanning, setScanning] = useState(false)
@@ -183,6 +185,8 @@ export function DocumentScanner({
       streamRef.current.getTracks().forEach((t) => t.stop())
       streamRef.current = null
     }
+    setTorchSupported(false)
+    setTorchOn(false)
     setCameraOpen(false)
   }
 
@@ -229,6 +233,23 @@ export function DocumentScanner({
   const explainItem = (item) => {
     if (!item?.voiceExplanation) return
     voiceAgent.speakText(item.voiceExplanation, lang)
+  }
+
+  const explainEntireDocument = () => {
+    if (!annotatedItems.length) return
+    const speakStep = (idx) => {
+      if (idx >= annotatedItems.length) return
+      setActiveIdx(idx)
+      const item = annotatedItems[idx]
+      if (item?.voiceExplanation) {
+        voiceAgent.speakText(item.voiceExplanation, lang, {
+          onEnded: () => speakStep(idx + 1),
+        })
+      } else {
+        speakStep(idx + 1)
+      }
+    }
+    speakStep(0)
   }
 
   const selectHighlightIndex = (nextIdx) => {
@@ -293,12 +314,20 @@ export function DocumentScanner({
       if (matchingIdx >= 0 && firstList[startIdx]?.voiceExplanation) {
         voiceAgent.speakText(firstList[startIdx].voiceExplanation, lang)
       } else if (firstList.length > 0) {
-        // Speak a clear full guided document tour explaining where each detail (Name, Certificate No, Issued Date, etc.) sits
-        const tourText = firstList
-          .slice(0, 5)
-          .map((item) => item.voiceExplanation)
-          .join(' ')
-        voiceAgent.speakText(tourText, lang)
+        // Step through each detected field sequentially so the red highlight box moves in sync with voice
+        const speakTourStep = (idx) => {
+          if (idx >= Math.min(firstList.length, 6)) return
+          setActiveIdx(idx)
+          const item = firstList[idx]
+          if (item?.voiceExplanation) {
+            voiceAgent.speakText(item.voiceExplanation, lang, {
+              onEnded: () => speakTourStep(idx + 1),
+            })
+          } else {
+            speakTourStep(idx + 1)
+          }
+        }
+        speakTourStep(0)
       }
     } catch (err) {
       setLocalError(err.message || copy.noCandidates)
@@ -342,6 +371,10 @@ export function DocumentScanner({
         },
       })
       streamRef.current = stream
+      const videoTrack = stream.getVideoTracks?.()[0]
+      const caps = videoTrack?.getCapabilities?.()
+      setTorchSupported(Boolean(caps?.torch))
+      setTorchOn(false)
       setCameraOpen(true)
       if (copy.camAlignHint) {
         voiceAgent.speakText(copy.camAlignHint, lang)
@@ -606,6 +639,25 @@ export function DocumentScanner({
                 >
                   📸 {copy.captureBtn}
                 </button>
+                {torchSupported && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const track = streamRef.current?.getVideoTracks?.()[0]
+                      if (!track) return
+                      const next = !torchOn
+                      try {
+                        await track.applyConstraints({ advanced: [{ torch: next }] })
+                        setTorchOn(next)
+                      } catch {
+                        // Ignore unsupported torch constraint
+                      }
+                    }}
+                    className="min-h-[50px] rounded-2xl border border-amber-400/60 bg-amber-900/60 px-4 py-2.5 text-sm font-bold text-amber-100 hover:bg-amber-800"
+                  >
+                    {torchOn ? '⚡ Flash On' : '⚡ Flash Off'}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -649,13 +701,7 @@ export function DocumentScanner({
                 <p className="text-sm font-bold text-slate-800">{copy.stepGuideHint}</p>
                 <button
                   type="button"
-                  onClick={() => {
-                    const tourText = annotatedItems
-                      .map((it) => it.voiceExplanation)
-                      .filter(Boolean)
-                      .join(' ')
-                    if (tourText) voiceAgent.speakText(tourText, lang)
-                  }}
+                  onClick={explainEntireDocument}
                   className="min-h-[38px] rounded-xl bg-rose-700 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm hover:bg-rose-800"
                 >
                   🔊 {copy.explainEntireDocBtn || 'Explain Entire Document'}
@@ -755,13 +801,26 @@ export function DocumentScanner({
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-3 py-1 text-xs font-extrabold text-white">
                       {copy.redBoxBadge} ({activeIdx + 1}/{annotatedItems.length})
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => explainItem(activeItem)}
-                      className="min-h-[42px] rounded-xl border-2 border-rose-600 bg-rose-50 px-4 py-1.5 text-sm font-extrabold text-rose-950 hover:bg-rose-100"
-                    >
-                      {copy.explainBtn}
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => explainItem(activeItem)}
+                        className="min-h-[42px] rounded-xl border-2 border-rose-600 bg-rose-50 px-4 py-1.5 text-sm font-extrabold text-rose-950 hover:bg-rose-100"
+                      >
+                        {copy.explainBtn}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (activeItem?.voiceExplanation) {
+                            voiceAgent.speakText(activeItem.voiceExplanation, lang, { pace: 0.82 })
+                          }
+                        }}
+                        className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-900 hover:bg-slate-100"
+                      >
+                        🐢 Slow (0.82x)
+                      </button>
+                    </div>
                   </div>
 
                   <div>

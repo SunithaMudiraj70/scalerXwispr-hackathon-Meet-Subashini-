@@ -5,7 +5,7 @@ import hospitalCardImg from '../assets/illustrations/hospital-image.jpg'
 import customDeskImg from '../assets/illustrations/image1.jpg'
 import heroCommunityImg from '../assets/illustrations/image2.jpg'
 import pensionCardImg from '../assets/illustrations/pension-form.jpg'
-import { getSelectedAvatar } from '../components/CivicAvatar'
+import { CivicAvatar, getSelectedAvatar } from '../components/CivicAvatar'
 import { VoiceIndicator } from '../components/VoiceIndicator'
 import { getUiText, QUICK_PHRASES_BY_LANG } from '../i18n/uiText'
 
@@ -131,6 +131,7 @@ export function HomePage({
     ttsNotice,
     lastRecognized,
     recordingSeconds,
+    audioLevel = 0,
     setMicError,
     setLastRecognized,
     startListening,
@@ -309,86 +310,110 @@ export function HomePage({
     'Download your form',
   ]
 
+  const activeLangMeta = (languages?.active || []).find((l) => l.code === lang)
+
   return (
     <div className="space-y-8">
-      {/* Editorial Hero with Authentic Community Photograph */}
-      <section className="surface-card rounded-2xl p-6 sm:p-8 space-y-6">
-        <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
-          <div className="lg:col-span-6 space-y-5">
-            <div className="space-y-3">
-              <h1 className="text-3xl font-extrabold tracking-tight text-brand-ink sm:text-4xl leading-[1.2]">
-                {rCopy.heroHeadline || 'Essential services should be accessible to everyone.'}
-              </h1>
-              <p className="text-base leading-relaxed text-brand-muted sm:text-lg">
-                {rCopy.heroSupport ||
-                  'Speak naturally in your language. Subashini helps you understand, complete and review important forms.'}
+      {/* Human-Centred Conversational Home Screen */}
+      <section className="surface-card rounded-2xl p-5 sm:p-8 space-y-6">
+        <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+          {/* Left: Compact Navigation & Language Indicator (Desktop) */}
+          <aside className="lg:col-span-3 space-y-3 order-2 lg:order-1">
+            <div className="rounded-xl border border-brand-border bg-brand-ivory p-4 space-y-2.5">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-brand-muted">
+                {rCopy.languageLabel || 'Active Language'}
+              </p>
+              <p className="text-sm font-extrabold text-brand-primary">
+                {activeLangMeta?.native_name || lang}
+              </p>
+              <button
+                type="button"
+                onClick={onStart}
+                className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg border border-brand-border bg-white px-3 py-1.5 text-xs font-bold text-brand-ink hover:border-brand-primary"
+              >
+                <span>{rCopy.exploreServicesCta || 'Browse all forms'}</span>
+                <ArrowRight className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-brand-border bg-brand-primaryTint/60 p-3.5 text-xs text-brand-ink space-y-1">
+              <p className="font-bold text-brand-primary">
+                {rCopy.privacyTitle || 'Private & Safe'}
+              </p>
+              <p className="leading-relaxed text-brand-muted">
+                {rCopy.privacyNote ||
+                  'Your voice and details stay private. Nothing is saved or submitted without your confirmation.'}
               </p>
             </div>
+          </aside>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                disabled={loading || voiceState === 'processing'}
-                onClick={handleMicPress}
-                aria-pressed={voiceState === 'listening'}
-                className={`inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-xl px-6 py-3 text-base font-bold text-white shadow-sm transition ${
-                  voiceState === 'listening'
-                    ? 'bg-brand-error hover:opacity-95'
-                    : 'bg-brand-primary hover:bg-brand-primaryDark'
-                } disabled:opacity-60`}
-              >
-                {voiceState === 'listening' ? (
-                  <Square className="h-5 w-5" aria-hidden="true" />
-                ) : (
-                  <Mic className="h-5 w-5" aria-hidden="true" />
-                )}
-                <span>
-                  {voiceState === 'listening'
-                    ? `${copy.stopButton} (${recordingSeconds}s)`
-                    : rCopy.speakCta || 'Start with your voice'}
-                </span>
-              </button>
+          {/* Center: Prominent Conversational Assistant Area */}
+          <div className="lg:col-span-6 space-y-5 order-1 lg:order-2">
+            <div className="rounded-2xl border border-brand-border bg-brand-ivory/70 p-5 sm:p-6 space-y-5">
+              <CivicAvatar
+                voiceState={voiceState}
+                hasError={Boolean(micError)}
+                errorText={micError}
+                onRetry={handleMicPress}
+                languageCode={lang}
+              />
 
-              <button
-                type="button"
-                onClick={() =>
-                  servicesAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                }
-                className="inline-flex min-h-[52px] items-center gap-2 rounded-xl border border-brand-border bg-brand-ivory px-5 py-3 text-sm font-bold text-brand-ink hover:border-brand-primary"
-              >
-                <span>{rCopy.exploreServicesCta || 'Explore services'}</span>
-                <ArrowRight className="h-4 w-4 text-brand-primary" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="space-y-3 rounded-xl border border-brand-border bg-brand-ivory p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="relative h-11 w-11 shrink-0">
-                    <img
-                      src={getSelectedAvatar().src}
-                      alt={rCopy.assistantPanelTitle || 'Subashini Voice Assistant'}
-                      className={`h-full w-full rounded-full border-2 bg-white object-contain p-0.5 transition ${
-                        voiceState === 'speaking'
-                          ? 'border-brand-primary ring-4 ring-brand-primary/25 animate-avatar-speak'
-                          : voiceState === 'listening'
-                          ? 'border-brand-terracotta ring-4 ring-brand-terracotta/25'
-                          : 'border-brand-border'
-                      }`}
-                    />
-                  </div>
-                  <VoiceIndicator voiceState={voiceState} languageCode={lang} />
-                </div>
+              <div className="space-y-2">
+                <h1 className="text-2xl font-extrabold tracking-tight text-brand-ink sm:text-3xl leading-[1.25]">
+                  {rCopy.greetingTitle || "Hello! I'm Subashini."}
+                </h1>
+                <p className="text-base leading-relaxed text-brand-muted">
+                  {rCopy.greetingSubtitle ||
+                    "Tell me what you'd like help with today. You can speak in your own language. I'll guide you step by step."}
+                </p>
               </div>
 
-              {micError && (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-brand-error/30 bg-brand-errorTint p-3 text-xs font-bold text-brand-error"
+              {/* Dominant Microphone CTA + Live Audio-Reactive Waveform */}
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  disabled={loading || voiceState === 'processing'}
+                  onClick={handleMicPress}
+                  aria-pressed={voiceState === 'listening'}
+                  className={`relative flex min-h-[68px] w-full items-center justify-center gap-3 overflow-hidden rounded-2xl px-6 py-4 text-lg font-extrabold text-white shadow-md transition ${
+                    voiceState === 'listening'
+                      ? 'bg-brand-error hover:opacity-95'
+                      : 'bg-brand-primary hover:bg-brand-primaryDark'
+                  } disabled:opacity-60`}
                 >
-                  {micError}
-                </div>
-              )}
+                  {voiceState === 'listening' && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-0 left-0 bg-white/20 transition-all duration-75"
+                      style={{ width: `${Math.round(Math.max(10, audioLevel * 100))}%` }}
+                    />
+                  )}
+                  {voiceState === 'listening' ? (
+                    <Square className="relative z-10 h-6 w-6" aria-hidden="true" />
+                  ) : (
+                    <Mic className="relative z-10 h-6 w-6" aria-hidden="true" />
+                  )}
+                  <span className="relative z-10">
+                    {voiceState === 'listening'
+                      ? `${copy.stopButton} (${recordingSeconds}s)`
+                      : rCopy.speakCta || 'Tap to Speak'}
+                  </span>
+                </button>
+
+                {voiceState === 'listening' && (
+                  <div className="flex items-center justify-center gap-1.5 py-1" aria-hidden="true">
+                    {[0.35, 0.7, 1, 0.65, 0.45, 0.85, 0.5].map((mult, idx) => (
+                      <span
+                        key={idx}
+                        className="w-1.5 rounded-full bg-brand-saffron transition-all duration-75"
+                        style={{
+                          height: `${Math.max(8, Math.round((0.25 + audioLevel * 0.9) * 28 * mult))}px`,
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
 
               {ttsNotice && (
                 <p className="rounded-lg border border-brand-warning/30 bg-brand-warningTint p-2.5 text-xs font-semibold text-brand-warning">
@@ -396,6 +421,7 @@ export function HomePage({
                 </p>
               )}
 
+              {/* Optional Text Fallback */}
               <form onSubmit={handleTextSubmit} className="flex flex-col gap-2 sm:flex-row">
                 <label htmlFor="service-discovery-input" className="sr-only">
                   {copy.orTypePlaceholder}
@@ -417,31 +443,51 @@ export function HomePage({
                   {loading ? '...' : copy.submitText}
                 </button>
               </form>
+            </div>
+          </div>
 
-              <div className="flex flex-wrap gap-1.5">
+          {/* Right: Optional Guidance & Example Phrases */}
+          <aside className="lg:col-span-3 space-y-3 order-3">
+            <div className="rounded-xl border border-brand-border bg-brand-ivory p-4 space-y-2.5">
+              <p className="text-xs font-extrabold text-brand-ink">
+                {rCopy.examplesHeading || 'You can say things like:'}
+              </p>
+              <div className="flex flex-col gap-1.5">
                 {langExamples.map((example) => (
                   <button
                     key={`${example.service}-${example.transcript}`}
                     type="button"
                     disabled={loading}
                     onClick={() => runDiscovery(example.transcript)}
-                    className="min-h-[36px] rounded-lg border border-brand-border bg-white px-3 py-1 text-left text-xs font-semibold text-brand-ink hover:border-brand-primary disabled:opacity-50"
+                    className="min-h-[42px] rounded-lg border border-brand-border bg-white px-3 py-2 text-left text-xs font-semibold text-brand-ink hover:border-brand-primary disabled:opacity-50"
                   >
                     “{example.transcript}”
                   </button>
                 ))}
               </div>
             </div>
-          </div>
+          </aside>
+        </div>
 
-          <div className="lg:col-span-6">
-            <div className="overflow-hidden rounded-2xl border border-brand-border bg-brand-ivory shadow-sm">
-              <img
-                src={heroCommunityImg}
-                alt="A community service coordinator helping an elderly couple complete an application together"
-                className="aspect-[5/4] w-full object-cover object-[50%_18%]"
-              />
-            </div>
+        {/* About Subashini — Clear 3-Pillar Overview */}
+        <div className="grid gap-4 border-t border-brand-border pt-6 md:grid-cols-3">
+          <div className="rounded-xl border border-brand-border bg-brand-ivory/60 p-4 space-y-1.5">
+            <p className="text-sm font-extrabold text-brand-primary">1. Speak in Your Language</p>
+            <p className="text-xs leading-relaxed text-brand-muted">
+              Supports 13 Indian languages with natural speech cleanup, spelling help, and plain-language explanations for confusing questions.
+            </p>
+          </div>
+          <div className="rounded-xl border border-brand-border bg-brand-ivory/60 p-4 space-y-1.5">
+            <p className="text-sm font-extrabold text-brand-primary">2. Any Form or Document</p>
+            <p className="text-xs leading-relaxed text-brand-muted">
+              Upload blank PDFs, images, or Word files to fill them by voice, or show an ID/certificate to the live camera for guided reading.
+            </p>
+          </div>
+          <div className="rounded-xl border border-brand-border bg-brand-ivory/60 p-4 space-y-1.5">
+            <p className="text-sm font-extrabold text-brand-primary">3. Review & Download Safely</p>
+            <p className="text-xs leading-relaxed text-brand-muted">
+              Nothing is submitted without your confirmation. Review every answer live, download your filled PDF, or delete your session anytime.
+            </p>
           </div>
         </div>
 

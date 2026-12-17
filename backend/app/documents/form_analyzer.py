@@ -96,6 +96,10 @@ def _slugify_field_name(raw_label: str, idx: int, seen: set[str]) -> str:
 
 def _infer_field_kind(label: str) -> str:
     low = label.lower()
+    if re.search(r"(\[\s*\]|☐|☑|\btick\b|\bcheck\b|\bconsent\b|\bagree\b)", low):
+        return "checkbox"
+    if re.search(r"(\bgender\b|\bsex\b|\bcategory\b|\bmarital\b|\byes\s*/\s*no\b|\bmale\s*/\s*female\b)", low):
+        return "choice"
     if re.search(r"(\bphone\b|\bmobile\b|\bcontact\b|\btel\b|ఫోన్|మొబైల్|मोबाइल|फोन|தொலைபேசி|ದೂರವಾಣಿ|ഫോൺ)", low):
         return "phone"
     if re.search(r"(\bdate\b|\bdob\b|\bbirth\b|తేదీ|తారీఖు|तारीख|जन्म|दिनांक|தேதி)", low):
@@ -105,6 +109,19 @@ def _infer_field_kind(label: str) -> str:
     if re.search(r"(\bage\b|\bincome\b|\bsalary\b|\bamount\b|\bpincode\b|\bpin\s*code\b|\byears\b|వయస్సు|ఆదాయం|उम्र|आय)", low):
         return "number"
     return "text"
+
+
+def _infer_field_options(label: str, field_kind: str) -> list[str]:
+    if field_kind not in ("choice", "checkbox"):
+        return []
+    low = label.lower()
+    if "male" in low and "female" in low:
+        return ["Female", "Male", "Other"]
+    if "yes" in low and "no" in low:
+        return ["Yes", "No"]
+    if field_kind == "checkbox":
+        return ["Yes", "No"]
+    return []
 
 
 def _make_localized_question(label: str, language_code: str) -> str:
@@ -406,6 +423,23 @@ class BlankFormAnalyzer:
 
                 field_name = _slugify_field_name(cleaned, len(specs) + 1, seen_names)
                 kind = _infer_field_kind(cleaned)
+                opts = (
+                    [o.strip() for o in re.split(r"[,/|]+", options_hint) if o.strip()]
+                    if options_hint
+                    else _infer_field_options(cleaned, kind)
+                )
+                conf = round(max(0.0, min(1.0, float(getattr(block, "confidence", 0.88) or 0.88))), 2)
+                opt_bboxes: dict[str, tuple[float, float, float, float]] = {}
+                if opts and line_bbox and len(line) > 0:
+                    bx, by, bw, bh = line_bbox
+                    line_len = max(1, len(line))
+                    for opt in opts:
+                        pos = line.lower().find(opt.lower())
+                        if pos >= 0:
+                            # Place tick slightly before the option text where the [ ] box sits
+                            frac = max(0.0, (pos - 2) / line_len)
+                            ox = min(0.95, bx + frac * bw)
+                            opt_bboxes[opt] = (round(ox, 4), by, 0.025, bh)
                 if cleaned.endswith("?"):
                     q_text = f"{cleaned} ({options_hint})" if options_hint else cleaned
                 else:
@@ -420,8 +454,12 @@ class BlankFormAnalyzer:
                         question=q_text,
                         field_kind=kind,  # type: ignore[arg-type]
                         required=True,
+                        options=opts,
+                        option_bboxes=opt_bboxes,
                         bbox=line_bbox,
                         page_num=getattr(block, "page", 1) or 1,
+                        confidence=conf,
+                        needs_review=conf < 0.75,
                     )
                 )
                 if len(specs) >= 25:

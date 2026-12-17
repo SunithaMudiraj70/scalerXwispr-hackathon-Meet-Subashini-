@@ -44,6 +44,7 @@ export function AssistantPage({
   const [autoVoiceLoop, setAutoVoiceLoop] = useState(true)
   const [hasInteractedMic, setHasInteractedMic] = useState(false)
   const [showSteps, setShowSteps] = useState(false)
+  const [explainingActive, setExplainingActive] = useState(false)
   const [showAssistPanel, setShowAssistPanel] = useState(false)
   const [helperNameInput, setHelperNameInput] = useState(session.assistance?.helper_name || '')
   const [helperRoleInput, setHelperRoleInput] = useState(session.assistance?.helper_role || '')
@@ -261,29 +262,86 @@ export function AssistantPage({
       ? ui.labels.hospitalTitle
       : session.custom_schema?.title || 'Custom Form'
 
+  const activeFieldObj = activeFieldName ? session.fields?.[activeFieldName] : null
+  const activeFieldStatusLabel = !activeFieldObj || activeFieldObj.status === 'empty'
+    ? 'Not answered'
+    : activeFieldObj.status === 'confirmed'
+    ? 'Verified'
+    : activeFieldObj.status === 'needs_confirmation'
+    ? 'Needs confirmation'
+    : activeFieldObj.status === 'uncertain'
+    ? 'Correction required'
+    : 'Captured'
+
+  const milestoneGroups = [
+    {
+      id: 'personal',
+      label: 'Personal details',
+      match: (n) => /name|age|gender|dob|birth|father|spouse/i.test(n),
+    },
+    {
+      id: 'contact',
+      label: 'Contact details',
+      match: (n) => /phone|mobile|contact|mail|account/i.test(n),
+    },
+    {
+      id: 'address',
+      label: 'Address',
+      match: (n) => /address|district|mandal|village|ward|pin|landmark|locality|post/i.test(n),
+    },
+    {
+      id: 'additional',
+      label: 'Additional info',
+      match: () => true,
+    },
+  ]
+
+  const stageProgress = milestoneGroups.map((grp) => {
+    const matching = allFields.filter((f) => grp.match(f.field_name))
+    const doneCount = matching.filter((f) => f.status === 'confirmed').length
+    const hasActive = matching.some((f) => f.field_name === activeFieldName)
+    return {
+      ...grp,
+      total: matching.length,
+      done: matching.length > 0 && doneCount === matching.length,
+      active: hasActive,
+    }
+  })
+
   return (
     <div className="space-y-4">
-      {/* Compact Workspace Progress Bar */}
+      {/* Compact Workspace Progress Bar with Meaningful Milestones */}
       <div className="surface-card rounded-2xl px-4 py-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-sm font-extrabold text-brand-primary">{formTitle}</p>
               <span className="rounded-full bg-brand-ivory border border-brand-border px-2.5 py-0.5 text-[11px] font-bold text-brand-ink">
-                {completedFieldsCount}/{allFields.length} ({session.progress_percent}%)
+                {completedFieldsCount}/{allFields.length}
               </span>
             </div>
-            <div
-              role="progressbar"
-              aria-valuenow={session.progress_percent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              className="mt-1.5 h-2 w-full max-w-md overflow-hidden rounded-full bg-brand-ivory"
-            >
-              <div
-                className="h-full rounded-full bg-brand-primary transition-all duration-300"
-                style={{ width: `${session.progress_percent}%` }}
-              />
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+              {stageProgress
+                .filter((s) => s.total > 0)
+                .map((s, i) => (
+                  <span key={s.id} className="inline-flex items-center gap-1">
+                    {i > 0 && <span className="text-brand-muted">→</span>}
+                    <span
+                      className={`rounded-md px-2 py-0.5 ${
+                        s.done
+                          ? 'bg-brand-successTint text-brand-success'
+                          : s.active
+                          ? 'bg-brand-primary text-white'
+                          : 'bg-brand-ivory text-brand-muted'
+                      }`}
+                    >
+                      {s.done ? '✓ ' : ''}
+                      {s.label}
+                    </span>
+                  </span>
+                ))}
+              <span className="text-brand-muted">→</span>
+              <span className="rounded-md bg-brand-ivory px-2 py-0.5 text-brand-muted">Review</span>
             </div>
           </div>
 
@@ -514,6 +572,48 @@ export function AssistantPage({
               </div>
             </div>
 
+            {explainingActive && (
+              <div
+                role="region"
+                aria-label="Field explanation"
+                className="rounded-xl border border-brand-emerald/40 bg-brand-primaryTint/60 p-4 space-y-2.5 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-extrabold text-brand-primary">
+                    Simple Explanation — {activeFieldLabel}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setExplainingActive(false)}
+                    className="rounded-lg border border-brand-primary bg-white px-2.5 py-1 text-[11px] font-bold text-brand-primary hover:bg-brand-primaryTint"
+                  >
+                    Continue filling
+                  </button>
+                </div>
+                <p className="text-sm font-semibold leading-relaxed text-brand-ink">
+                  {session.assistant_message}
+                </p>
+                {sampleUtterance && (
+                  <p className="text-xs font-semibold text-brand-muted">
+                    Example answer: <span className="text-brand-ink">“{sampleUtterance}”</span>
+                  </p>
+                )}
+                <p className="text-[11px] text-brand-muted">
+                  Please confirm official scheme or office requirements at the counter if you are unsure.
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => speakText(session.assistant_message, lang)}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-brand-border bg-white px-3 py-1 text-xs font-bold text-brand-ink hover:border-brand-primary"
+                  >
+                    <Volume2 className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
+                    <span>Speak again</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
             {targetFieldOverride && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-primary/30 bg-brand-primaryTint px-3 py-1.5 text-xs font-bold text-brand-primaryDark">
                 <span className="inline-flex items-center gap-1.5">
@@ -566,7 +666,10 @@ export function AssistantPage({
                 <button
                   type="button"
                   disabled={loading}
-                  onClick={() => submitAnswer(rCopy.explainPhrase || 'What does this mean?', 0.99, 'manual')}
+                  onClick={async () => {
+                    setExplainingActive(true)
+                    await submitAnswer(rCopy.explainPhrase || 'What does this mean?', 0.99, 'manual')
+                  }}
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-brand-border bg-white px-3 py-1.5 text-xs font-bold text-brand-primaryDark hover:border-brand-primary"
                 >
                   <HelpCircle className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
@@ -730,6 +833,48 @@ export function AssistantPage({
                 )}
               </div>
             </div>
+
+            {explainingActive && (
+              <div
+                role="region"
+                aria-label="Field explanation"
+                className="rounded-xl border border-brand-emerald/40 bg-brand-primaryTint/60 p-4 space-y-2.5 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-extrabold text-brand-primary">
+                    Simple Explanation — {activeFieldLabel}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setExplainingActive(false)}
+                    className="rounded-lg border border-brand-primary bg-white px-2.5 py-1 text-[11px] font-bold text-brand-primary hover:bg-brand-primaryTint"
+                  >
+                    Continue filling
+                  </button>
+                </div>
+                <p className="text-sm font-semibold leading-relaxed text-brand-ink">
+                  {session.assistant_message}
+                </p>
+                {sampleUtterance && (
+                  <p className="text-xs font-semibold text-brand-muted">
+                    Example answer: <span className="text-brand-ink">“{sampleUtterance}”</span>
+                  </p>
+                )}
+                <p className="text-[11px] text-brand-muted">
+                  Please confirm official scheme or office requirements at the counter if you are unsure.
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => speakText(session.assistant_message, lang)}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-brand-border bg-white px-3 py-1 text-xs font-bold text-brand-ink hover:border-brand-primary"
+                  >
+                    <Volume2 className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
+                    <span>Speak again</span>
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Manual Input */}
             <form onSubmit={handleManualSubmit} className="flex flex-col gap-2 sm:flex-row">

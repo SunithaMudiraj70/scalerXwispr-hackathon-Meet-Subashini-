@@ -223,8 +223,18 @@ export function FormSelectPage({
             )
           })}
 
-          {/* 3rd Card: Upload Any Other Paper Form Image/PDF */}
-          <div className="flex flex-col justify-between overflow-hidden rounded-xl border border-dashed border-brand-primary bg-brand-primaryTint/25">
+          {/* 3rd Card: Add My Own Form (Drag-and-drop + File/Camera) */}
+          <div
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault()
+              const file = e.dataTransfer?.files?.[0]
+              if (file && !loading && !analyzing) {
+                handleAnalyzeFile(file, file.name, false)
+              }
+            }}
+            className="flex flex-col justify-between overflow-hidden rounded-xl border-2 border-dashed border-brand-primary bg-brand-primaryTint/25"
+          >
             <div>
               <img
                 src={customDeskImg}
@@ -239,6 +249,9 @@ export function FormSelectPage({
 
                 <h2 className="mt-2.5 text-lg font-extrabold text-brand-ink">{cf.title}</h2>
                 <p className="mt-1.5 text-sm text-brand-muted">{cf.desc}</p>
+                <p className="mt-2 text-[11px] font-semibold text-brand-muted">
+                  Drag & drop or upload: JPG, PNG, WebP, PDF (max 10 MB, 5 pages), or Word (.docx).
+                </p>
 
                 {analyzeError && (
                   <p role="alert" className="mt-3 rounded-lg bg-brand-errorTint border border-brand-error/30 p-3 text-xs font-bold text-brand-error">
@@ -299,7 +312,12 @@ export function FormSelectPage({
             className="rounded-2xl border-2 border-brand-primary bg-brand-primaryTint/30 p-5 sm:p-6 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-xl font-extrabold text-brand-ink">{cf.reviewHeading}</h2>
+              <div>
+                <h2 className="text-xl font-extrabold text-brand-ink">{cf.reviewHeading}</h2>
+                <p className="text-xs font-bold text-brand-primary">
+                  Found automatically. Please check.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setCustomDraft(null)}
@@ -331,36 +349,100 @@ export function FormSelectPage({
               {customDraft.fields.map((field, idx) => (
                 <div
                   key={`${field.name}-${idx}`}
-                  className="rounded-xl border border-brand-border bg-white p-3.5 grid gap-2 sm:grid-cols-12 items-center"
+                  className="rounded-xl border border-brand-border bg-white p-3.5 space-y-2"
                 >
-                  <div className="sm:col-span-4">
-                    <input
-                      type="text"
-                      value={field.label}
-                      onChange={(e) => updateDraftField(idx, { label: e.target.value })}
-                      aria-label={`Field ${idx + 1} label`}
-                      className="min-h-[42px] w-full rounded-xl border border-brand-border px-3 py-1.5 text-sm font-extrabold text-brand-ink"
-                    />
+                  <div className="grid gap-2 sm:grid-cols-12 items-center">
+                    <div className="sm:col-span-4">
+                      <input
+                        type="text"
+                        value={field.label}
+                        onChange={(e) => updateDraftField(idx, { label: e.target.value })}
+                        aria-label={`Field ${idx + 1} label`}
+                        className="min-h-[42px] w-full rounded-xl border border-brand-border px-3 py-1.5 text-sm font-extrabold text-brand-ink"
+                      />
+                    </div>
+                    <div className="sm:col-span-5">
+                      <input
+                        type="text"
+                        value={field.question}
+                        onChange={(e) => updateDraftField(idx, { question: e.target.value })}
+                        aria-label={`Field ${idx + 1} voice question`}
+                        className="min-h-[42px] w-full rounded-xl border border-brand-border px-3 py-1.5 text-sm font-semibold text-brand-ink"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <select
+                        value={field.field_kind || 'text'}
+                        onChange={(e) => updateDraftField(idx, { field_kind: e.target.value })}
+                        aria-label={`Field ${idx + 1} type`}
+                        className="min-h-[42px] w-full rounded-xl border border-brand-border bg-brand-ivory px-2 py-1.5 text-xs font-bold text-brand-ink"
+                      >
+                        <option value="text">Text</option>
+                        <option value="number">Number</option>
+                        <option value="date">Date</option>
+                        <option value="phone">Phone</option>
+                        <option value="address">Address</option>
+                        <option value="choice">Choice</option>
+                        <option value="checkbox">Checkbox</option>
+                      </select>
+                    </div>
+                    <div className="sm:col-span-1 flex justify-end gap-1">
+                      <button
+                        type="button"
+                        disabled={customDraft.fields.length <= 1}
+                        onClick={() => removeDraftField(idx)}
+                        aria-label={`Remove field ${field.label}`}
+                        className="min-h-[38px] min-w-[38px] rounded-xl border border-brand-error/30 bg-brand-errorTint text-xs font-extrabold text-brand-error disabled:opacity-40"
+                      >
+                        ✕
+                      </button>
+                    </div>
                   </div>
-                  <div className="sm:col-span-7">
-                    <input
-                      type="text"
-                      value={field.question}
-                      onChange={(e) => updateDraftField(idx, { question: e.target.value })}
-                      aria-label={`Field ${idx + 1} voice question`}
-                      className="min-h-[42px] w-full rounded-xl border border-brand-border px-3 py-1.5 text-sm font-semibold text-brand-ink"
-                    />
-                  </div>
-                  <div className="sm:col-span-1 flex justify-end">
-                    <button
-                      type="button"
-                      disabled={customDraft.fields.length <= 1}
-                      onClick={() => removeDraftField(idx)}
-                      aria-label={`Remove field ${field.label}`}
-                      className="min-h-[38px] min-w-[38px] rounded-xl border border-brand-error/30 bg-brand-errorTint text-xs font-extrabold text-brand-error disabled:opacity-40"
-                    >
-                      ✕
-                    </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-brand-muted">
+                    <label className="inline-flex items-center gap-1.5 font-bold text-brand-ink">
+                      <input
+                        type="checkbox"
+                        checked={field.required !== false}
+                        onChange={(e) => updateDraftField(idx, { required: e.target.checked })}
+                        className="h-4 w-4"
+                      />
+                      <span>Required</span>
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      {field.needs_review && (
+                        <span className="rounded-full bg-brand-saffronTint px-2 py-0.5 text-[10px] font-bold text-brand-warning">
+                          Check carefully
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => {
+                          setCustomDraft((prev) => {
+                            const next = [...prev.fields]
+                            ;[next[idx - 1], next[idx]] = [next[idx], next[idx - 1]]
+                            return { ...prev, fields: next }
+                          })
+                        }}
+                        className="rounded border border-brand-border px-2 py-0.5 font-bold text-brand-ink disabled:opacity-40"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === customDraft.fields.length - 1}
+                        onClick={() => {
+                          setCustomDraft((prev) => {
+                            const next = [...prev.fields]
+                            ;[next[idx], next[idx + 1]] = [next[idx + 1], next[idx]]
+                            return { ...prev, fields: next }
+                          })
+                        }}
+                        className="rounded border border-brand-border px-2 py-0.5 font-bold text-brand-ink disabled:opacity-40"
+                      >
+                        ↓
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}

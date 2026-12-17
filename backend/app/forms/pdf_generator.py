@@ -162,46 +162,100 @@ def _draw_stamps_on_rect(
     font_name: str,
     preview_mode: bool,
 ) -> None:
-    """Draw confirmed/draft field answers directly inside/beside each form label bounding box."""
+    """Draw confirmed/draft field answers cleanly beside each form label without covering printed text."""
     for fspec in specs:
+        fname_low = (getattr(fspec, "name", "") or "").lower()
+        if "signature" in fname_low:
+            continue
         bbox = getattr(fspec, "bbox", None)
         fdata = fields.get(fspec.name)
         if not bbox or not fdata or fdata.value is None:
             continue
 
+        raw_val = fdata.value
+        if isinstance(raw_val, dict) and "value" in raw_val:
+            raw_val = raw_val["value"]
+        val_str = str(raw_val).strip()
+        if not val_str:
+            continue
+
+        # If this field has per-option checkbox coordinates, draw a crisp tick inside the matching option box
+        opt_bboxes = getattr(fspec, "option_bboxes", None) or {}
+        if opt_bboxes:
+            val_low = val_str.lower()
+            matched_box = None
+            for opt_label, obbox in opt_bboxes.items():
+                if opt_label.lower() == val_low or val_low in opt_label.lower() or opt_label.lower() in val_low:
+                    matched_box = obbox
+                    break
+            if matched_box:
+                ox, oy, ow, oh = (float(matched_box[0]), float(matched_box[1]), float(matched_box[2]), float(matched_box[3]))
+                tx = rect_x + ox * rect_w
+                th = max(10.0, min(18.0, oh * rect_h))
+                ty = max(rect_y + 4.0, rect_y + rect_h - (oy * rect_h) - th)
+                cv.saveState()
+                cv.setFont(font_name, 10.0)
+                cv.setFillColor(colors.HexColor("#123B3A"))
+                cv.drawString(tx, ty + 2.0, "✓")
+                cv.restoreState()
+                continue
+
         bx, by, bw, bh = (float(bbox[0]), float(bbox[1]), float(bbox[2]), float(bbox[3]))
-        if bw >= 0.42:
-            stamp_x_norm = min(0.82, bx + min(bw * 0.42, 0.34))
+        # Place answer to the right of the label; only place inside right half if it's a wide full-row cell
+        if bw >= 0.48:
+            stamp_x_norm = min(0.82, bx + min(bw * 0.56, 0.42))
             stamp_w_norm = max(0.16, (bx + bw) - stamp_x_norm)
-        elif bw >= 0.14:
-            stamp_x_norm = bx + bw * 0.42
-            stamp_w_norm = max(0.10, bw * 0.56)
         else:
-            stamp_x_norm = min(0.80, bx + bw + 0.015)
-            stamp_w_norm = max(0.22, 0.94 - stamp_x_norm)
+            stamp_x_norm = min(0.84, bx + bw + 0.012)
+            stamp_w_norm = max(0.14, 0.96 - stamp_x_norm)
 
         x_pt = rect_x + stamp_x_norm * rect_w
-        w_pt = max(56.0, min(rect_w - (x_pt - rect_x) - 4.0, stamp_w_norm * rect_w))
-        h_pt = max(13.0, min(28.0, bh * rect_h))
+        w_pt = max(48.0, min(rect_w - (x_pt - rect_x) - 4.0, stamp_w_norm * rect_w))
+        h_pt = max(11.0, min(20.0, bh * rect_h))
         y_top_pt = rect_y + rect_h - (by * rect_h)
         y_bot_pt = max(rect_y + 4.0, y_top_pt - h_pt)
 
         cv.saveState()
-        cv.setFillColor(colors.HexColor("#ECFDF5") if preview_mode else colors.HexColor("#FFFFFF"))
-        cv.setStrokeColor(colors.HexColor("#17665C") if preview_mode else colors.HexColor("#94A3B8"))
-        cv.setLineWidth(0.6)
-        cv.roundRect(x_pt, y_bot_pt, w_pt, h_pt, 2.5, fill=1, stroke=1)
+        if preview_mode:
+            cv.setStrokeColor(colors.HexColor("#17665C"))
+            cv.setLineWidth(0.5)
+            cv.line(x_pt, y_bot_pt + 1.5, x_pt + min(w_pt, 110.0), y_bot_pt + 1.5)
 
-        val_str = str(fdata.value).strip()
         if font_name == "Helvetica":
             val_str = val_str.encode("latin-1", "replace").decode("latin-1")
-        font_size = 9.0 if h_pt >= 16.0 else 7.8
+
+        fkind = getattr(fspec, "field_kind", "text")
+        if fkind == "checkbox" and val_str.lower() in ("yes", "true", "1", "checked", "tick"):
+            val_str = "✓"
+
+        font_size = 8.2 if h_pt >= 14.0 else 7.4
         cv.setFont(font_name, font_size)
         cv.setFillColor(colors.HexColor("#0F172A"))
         max_chars = max(8, int(w_pt / (font_size * 0.52)))
         clipped = val_str if len(val_str) <= max_chars else val_str[: max_chars - 1] + "…"
-        cv.drawString(x_pt + 4.0, y_bot_pt + max(3.5, (h_pt - font_size) * 0.45), clipped)
+        cv.drawString(x_pt + 2.0, y_bot_pt + max(2.5, (h_pt - font_size) * 0.4), clipped)
         cv.restoreState()
+
+
+def _geometry_placement(pdf_path: Path, page_idx: int, page_specs: list, fields: dict[str, FieldData], font_name: str):
+    """Try exact placement from the original PDF's own geometry; None when unavailable."""
+    try:
+        from app.forms.pdf_placement import place_answers
+    except Exception:  # pragma: no cover - module/dependency missing
+        return None
+    values: dict[str, str] = {}
+    for fspec in page_specs:
+        fdata = fields.get(fspec.name)
+        if not fdata or fdata.value is None or str(fdata.value).strip() == "":
+            continue
+        val = str(fdata.value).strip()
+        if font_name == "Helvetica":
+            val = val.encode("latin-1", "replace").decode("latin-1")
+        values[fspec.name] = val
+    try:
+        return place_answers(pdf_path, page_idx, page_specs, values, font_name=font_name)
+    except Exception:  # never break PDF export because of a placement problem
+        return None
 
 
 def _overlay_uploaded_template(
@@ -231,17 +285,27 @@ def _overlay_uploaded_template(
             if page_specs:
                 ov_buf = io.BytesIO()
                 cv = rl_canvas.Canvas(ov_buf, pagesize=(pw, ph))
-                _draw_stamps_on_rect(
-                    cv,
-                    rect_x=0.0,
-                    rect_y=0.0,
-                    rect_w=pw,
-                    rect_h=ph,
-                    specs=page_specs,
-                    fields=fields,
-                    font_name=font_name,
-                    preview_mode=preview_mode,
-                )
+                geo = _geometry_placement(pdf_tpl, page_idx, page_specs, fields, font_name)
+                if geo is not None and geo.usable:
+                    # Exact placement from the PDF's own boxes/cells. Answers we cannot place with
+                    # confidence are skipped (they still appear on the appended summary page)
+                    # because a wrong position is worse than a missing one.
+                    from app.forms.pdf_placement import draw_ops
+
+                    draw_ops(cv, ph, geo.ops, font_name, preview_mode=preview_mode)
+                else:
+                    # Scanned / text-less PDF: fall back to the approximate label bbox stamps.
+                    _draw_stamps_on_rect(
+                        cv,
+                        rect_x=0.0,
+                        rect_y=0.0,
+                        rect_w=pw,
+                        rect_h=ph,
+                        specs=page_specs,
+                        fields=fields,
+                        font_name=font_name,
+                        preview_mode=preview_mode,
+                    )
                 cv.showPage()
                 cv.save()
                 ov_buf.seek(0)
@@ -510,6 +574,22 @@ def generate_form_pdf(
 
     doc.build(story)
     final_bytes = target_sink.getvalue()  # type: ignore[attr-defined]
+
+    if (
+        form_type == FormType.CUSTOM
+        and custom_schema is not None
+        and getattr(custom_schema, "template_id", None)
+    ):
+        overlaid = _overlay_uploaded_template(
+            output_dir=output_dir,
+            custom_schema=custom_schema,
+            fields=fields,
+            font_name=font_name,
+            preview_mode=preview_mode,
+            summary_pdf_bytes=final_bytes,
+        )
+        if overlaid:
+            final_bytes = overlaid
 
     if output_stream is not None:
         output_stream.write(final_bytes)

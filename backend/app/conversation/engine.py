@@ -1410,7 +1410,27 @@ class ConversationEngine:
         return None
 
     @staticmethod
+    def _is_field_conditionally_skipped(field_name: str, fields: dict[str, FieldData]) -> bool:
+        """Skip fields that do not apply given earlier answers (e.g. Aadhaar number on new Enrolment)."""
+        fdata = fields.get(field_name)
+        label_low = ((fdata.label if fdata else "") or field_name).lower()
+        # Check purpose field: if 'enrolment'/'new' and not 'update', Aadhaar number is not applicable
+        for fn, fd in fields.items():
+            if "purpose" in fn.lower() or "purpose" in (fd.label or "").lower():
+                pval = str(fd.value or "").lower()
+                if ("enrol" in pval or "new" in pval) and "update" not in pval:
+                    if "aadhaar" in label_low or "aadhaar" in field_name.lower():
+                        return True
+            if "basis" in fn.lower() or "basis" in (fd.label or "").lower():
+                bval = str(fd.value or "").lower()
+                if "document" in bval and "hof" not in bval and "family" not in bval:
+                    if "relationship" in label_low or "hof" in label_low:
+                        return True
+        return False
+
+    @classmethod
     def _find_next_field(
+        cls,
         form_type: FormType,
         fields: dict[str, FieldData],
         after_field: str | None = None,
@@ -1423,19 +1443,21 @@ class ConversationEngine:
 
         # First look forward from after_field
         for fname in ordered[start_idx:]:
-            if fields[fname].status != FieldStatus.CONFIRMED:
+            if fields[fname].status != FieldStatus.CONFIRMED and not cls._is_field_conditionally_skipped(fname, fields):
                 return fname
         # Then wrap around for any skipped/pending fields
         for fname in ordered[:start_idx]:
-            if fields[fname].status != FieldStatus.CONFIRMED:
+            if fields[fname].status != FieldStatus.CONFIRMED and not cls._is_field_conditionally_skipped(fname, fields):
                 return fname
         return None
 
-    @staticmethod
-    def _has_missing_required(fields: dict[str, FieldData]) -> bool:
+    @classmethod
+    def _has_missing_required(cls, fields: dict[str, FieldData]) -> bool:
         return any(
-            f.required and (f.value is None or f.value == "" or f.status in (FieldStatus.EMPTY, FieldStatus.PENDING, FieldStatus.UNCERTAIN))
-            for f in fields.values()
+            f.required
+            and not cls._is_field_conditionally_skipped(fname, fields)
+            and (f.value is None or f.value == "" or f.status in (FieldStatus.EMPTY, FieldStatus.PENDING, FieldStatus.UNCERTAIN))
+            for fname, f in fields.items()
         )
 
     def _require_session(self, session_id: str) -> dict:

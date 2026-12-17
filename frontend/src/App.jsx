@@ -173,7 +173,7 @@ export default function App() {
         canNavigateTo={canNavigateTo}
       />
 
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         {sessionNotice && (
           <div
             role="status"
